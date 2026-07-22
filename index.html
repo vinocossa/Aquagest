@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaGest</title>
+<link rel="icon" type="image/png" href="/img/teste.png">
+<meta name="description" content="AquaGest é o sistema de gestão para centrais de distribuição de água em Moçambique. Clientes, consumos, faturas, pagamentos e contabilidade, tudo offline.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,500&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet"
+href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ink: { DEFAULT: '#12302D', 900: '#0B211F', 700: '#1B4440' },
+          paper: { DEFAULT: '#F3ECDD', dark: '#E7DCC3' },
+          clay: { DEFAULT: '#B5502A', dark: '#96401F' },
+          teal: { DEFAULT: '#2F6E64', light: '#CFE1D9' },
+          ink2: '#201D18'
+        },
+        fontFamily: {
+          display: ['Fraunces', 'serif'],
+          body: ['Inter', 'sans-serif'],
+          mono: ['IBM Plex Mono', 'monospace']
+        }
+      }
+    }
+  }
+</script>
+<style>
+  :root{ --paper:#F3ECDD; }
+  html{ scroll-behavior:smooth; }
+  body{ font-feature-settings:"ss01"; }
+  .reveal{ opacity:0; transform:translateY(18px); transition:opacity .7s ease, transform .7s ease; }
+  .reveal.in-view{ opacity:1; transform:translateY(0); }
+  @media (prefers-reduced-motion: reduce){
+    .reveal{ opacity:1; transform:none; transition:none; }
+    html{ scroll-behavior:auto; }
+  }
+
+  .receipt{
+    position:relative;
+    background: var(--paper);
+    color:#201D18;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,.55), 0 8px 20px -10px rgba(0,0,0,.4);
+  }
+  .receipt::after{
+    content:"";
+    position:absolute; left:0; right:0; bottom:-14px; height:14px;
+    background-image:
+      linear-gradient(45deg, transparent 33.4%, var(--paper) 33.4%, var(--paper) 66.6%, transparent 66.6%),
+      linear-gradient(-45deg, transparent 33.4%, var(--paper) 33.4%, var(--paper) 66.6%, transparent 66.6%);
+    background-size: 14px 14px;
+    background-position: 0 0;
+  }
+  .receipt-dash{ border-top:1.5px dashed #B9AE93; }
+
+  @keyframes printOut{
+    from{ transform: translateY(-60px); opacity:0; }
+    to{ transform: translateY(0); opacity:1; }
+  }
+  .print-anim{ animation: printOut 1s cubic-bezier(.2,.8,.2,1) both; animation-delay:.15s; }
+  @media (prefers-reduced-motion: reduce){ .print-anim{ animation:none; } }
+
+  .app-window{ box-shadow: 0 40px 70px -25px rgba(0,0,0,.6); }
+  .bar{ transform-origin:bottom; animation: grow 1.1s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes grow{ from{ transform:scaleY(0);} to{ transform:scaleY(1);} }
+  @media (prefers-reduced-motion: reduce){ .bar{ animation:none; } }
+
+  .navlink{ position:relative; }
+  .navlink::after{ content:""; position:absolute; left:0; bottom:-4px; width:0; height:1.5px; background:currentColor; transition:width .25s ease; }
+  .navlink:hover::after{ width:100%; }
+
+  #mobile-menu{ transition: max-height .35s ease; }
+</style>
+</head>
+<body class="bg-paper text-ink2 font-body antialiased">
+
+<!-- NAV -->
+<header class="fixed top-0 inset-x-0 z-50 bg-ink/95 backdrop-blur border-b border-white/10">
+  <div class="max-w-7xl mx-auto px-6 md:px-10 h-16 flex items-center justify-between">
+<a href="#topo" class="flex items-center gap-3 text-paper">
+    <img
+        src="img/AquaUltimo.png"
+        alt="Logo AquaGest"
+        class="h-8 w-auto"
+    >
+
+    <span class="font-display font-semibold tracking-tight text-lg">
+        AquaGest
+    </span>
+</a>
+    <nav class="hidden md:flex items-center gap-8 text-sm text-paper/85 font-medium">
+      <a href="#modulos" class="navlink">Módulos</a>
+      <a href="#funciona" class="navlink">Como funciona</a>
+      <a href="#seguranca" class="navlink">Segurança</a>
+      <a href="#planos" class="navlink">Planos</a>
+      <a href="#contacto" class="navlink">Contacto</a>
+    </nav>
+    <a href="#download" class="hidden md:inline-flex items-center gap-2 bg-clay hover:bg-clay-dark transition-colors text-paper text-sm font-semibold px-4 py-2.5 rounded-sm">
+      Ativar AquaGest
+    </a>
+    <button id="menu-btn" aria-label="Abrir menu" aria-expanded="false" class="md:hidden text-paper">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div id="mobile-menu" class="md:hidden max-h-0 overflow-hidden bg-ink border-t border-white/10">
+    <div class="px-6 py-4 flex flex-col gap-4 text-paper/90 text-sm font-medium">
+      <a href="#modulos">Módulos</a>
+      <a href="#funciona">Como funciona</a>
+      <a href="#seguranca">Segurança</a>
+      <a href="#planos">Planos</a>
+      <a href="#contacto">Contacto</a>
+      <a href="#download" class="inline-flex justify-center bg-clay text-paper font-semibold px-4 py-2.5 rounded-sm">Ativar AquaGest</a>
+    </div>
+  </div>
+</header>
+
+<!-- HERO -->
+<section id="topo" class="bg-ink text-paper pt-32 pb-24 md:pt-40 md:pb-32 relative overflow-hidden">
+  <div class="max-w-7xl mx-auto px-6 md:px-10 grid md:grid-cols-2 gap-16 items-center">
+<div>
+    <p class="font-mono text-xs tracking-[0.2em] uppercase text-teal-light mb-5">
+        Sistema de Gestão de Água · 100% Offline
+    </p>
+
+    <h1 class="font-display font-semibold text-4xl sm:text-5xl leading-[1.08] mb-6">
+        Gestão completa da sua central de distribuição de água,
+        <span class="italic font-medium text-clay">
+            simples, segura e sem depender da internet.
+        </span>
+    </h1>
+
+    <p class="text-paper/80 text-lg leading-relaxed mb-8 max-w-lg">
+        O AquaGest permite gerir clientes, leituras de contadores, faturação,
+        pagamentos e relatórios numa única aplicação para Windows. 
+        Continue a trabalhar, atender clientes e controlar a sua operação
+        mesmo quando não existe ligação à internet.
+    </p>
+
+    <div class="flex flex-wrap gap-4 mb-8">
+        <a href="#download"
+           class="inline-flex items-center gap-2 bg-clay hover:bg-clay-dark transition-colors font-semibold px-6 py-3.5 rounded-sm">
+            Ativar para Windows
+        </a>
+
+        <a href="#modulos"
+           class="inline-flex items-center gap-2 border border-paper/30 hover:border-paper/60 transition-colors font-semibold px-6 py-3.5 rounded-sm">
+            Conhecer funcionalidades
+        </a>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-4 mt-2">
+
+        <span class="text-paper/90 font-medium">
+            Fale connosco:
+        </span>
+
+        <!-- WhatsApp -->
+        <a href="https://wa.me/258876290983"
+           target="_blank"
+           class="w-9 h-9 rounded-full hover:bg-[#25D366] border border-paper/30 flex items-center justify-center transition"
+           aria-label="WhatsApp">
+
+            <i class="fa-brands fa-whatsapp text-white text-lg"></i>
+        </a>
+
+        <!-- Email -->
+        <a href="mailto:estevaocuave822@gmail.com"
+           class="w-9 h-9 rounded-full hover:bg-clay border border-paper/30 flex items-center justify-center transition"
+           aria-label="Email">
+
+            <i class="fa-solid fa-envelope text-white text-sm"></i>
+        </a>
+
+    </div>
+</div>
+
+<div class="reveal flex justify-center md:justify-end">
+    <img
+        src="img/aquagest.png"
+        alt="Dashboard AquaGest"
+        class="w-full h-full max-w-xl object-contain transition duration-500 hover:scale-105"
+    >
+</div>
+    </div>
+  </div>
+</section>
+
+<!-- MÓDULOS -->
+<section id="modulos" class="bg-paper py-24 md:py-28">
+  <div class="max-w-7xl mx-auto px-6 md:px-10">
+    <div class="max-w-2xl mb-14 reveal">
+      <p class="font-mono text-xs tracking-[0.2em] uppercase text-clay mb-4">Funcionalidades</p>
+      <h2 class="font-display font-semibold text-3xl sm:text-4xl leading-tight">Tudo o que a sua central precisa para uma gestão eficiente.</h2>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+
+      <div class="reveal bg-paper-dark/60 border border-ink2/10 rounded-sm p-7">
+        <div class="w-9 h-9 rounded-sm bg-teal-light flex items-center justify-center mb-5">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6" stroke="#2F6E64" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <h3 class="font-display font-semibold text-lg mb-2">Clientes</h3>
+        <p class="text-sm text-ink2/70 leading-relaxed">Gerencie clientes e tenha todos os dados dos seus clientes organizados num único lugar facilitando o controlo diário da sua central.
+</p>
+      </div>
+
+      <div class="reveal bg-paper-dark/60 border border-ink2/10 rounded-sm p-7">
+        <div class="w-9 h-9 rounded-sm bg-teal-light flex items-center justify-center mb-5">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 19V9m5 10V5m5 14v-7m5 7V3" stroke="#2F6E64" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+<h3 class="font-display font-semibold text-lg mb-2">Consumos</h3>
+<p class="text-sm text-ink2/70 leading-relaxed">
+    Controle o consumo de água através do registo de leituras dos clientes, garantindo uma faturação mais rápida e organizada.
+</p>
+      </div>
+
+      <div class="reveal bg-paper-dark/60 border border-ink2/10 rounded-sm p-7">
+        <div class="w-9 h-9 rounded-sm bg-teal-light flex items-center justify-center mb-5">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 3h9l3 3v15H6V3z" stroke="#2F6E64" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 10h6M9 14h6" stroke="#2F6E64" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+<h3 class="font-display font-semibold text-lg mb-2">Faturação</h3>
+<p class="text-sm text-ink2/70 leading-relaxed">
+    Gere faturas e recibos automaticamente com base nos consumos registados, preparados para impressão em impressoras térmicas.
+</p>
+      </div>
+
+      <div class="reveal bg-paper-dark/60 border border-ink2/10 rounded-sm p-7">
+        <div class="w-9 h-9 rounded-sm bg-teal-light flex items-center justify-center mb-5">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 10h18M7 15h2m4 0h4" stroke="#2F6E64" stroke-width="1.8" stroke-linecap="round"/><rect x="3" y="5" width="18" height="15" rx="1.5" stroke="#2F6E64" stroke-width="1.8"/></svg>
+        </div>
+<h3 class="font-display font-semibold text-lg mb-2">Pagamentos</h3>
+<p class="text-sm text-ink2/70 leading-relaxed">
+    Registe pagamentos, acompanhe recebimentos, mantendo o histórico financeiro de cada cliente sempre organizado e atualizado.
+</p>
+      </div>
+
+      <div class="reveal bg-paper-dark/60 border border-ink2/10 rounded-sm p-7">
+        <div class="w-9 h-9 rounded-sm bg-teal-light flex items-center justify-center mb-5">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M3 12h18M3 18h18" stroke="#2F6E64" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <h3 class="font-display font-semibold text-lg mb-2">Financeiro</h3>
+<p class="text-sm text-ink2/70 leading-relaxed">
+    Tenha controlo completo das movimentações financeiras, acompanhe receitas, pagamentos e saldos com relatórios precisos e confiáveis.
+</p>
+      </div>
+
+      <div class="reveal bg-paper-dark/60 border border-ink2/10 rounded-sm p-7">
+        <div class="w-9 h-9 rounded-sm bg-teal-light flex items-center justify-center mb-5">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z" stroke="#2F6E64" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </div>
+        <h3 class="font-display font-semibold text-lg mb-2">Operadores &amp; Auditoria</h3>
+<p class="text-sm text-ink2/70 leading-relaxed">
+    Controle o acesso ao sistema com diferentes perfis de operadores e acompanhe todas as ações realizadas através de um histórico de auditoria completo.
+</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- COMO FUNCIONA / MOCKUP -->
+<section id="funciona" class="bg-ink text-paper py-24 md:py-28">
+  <div class="max-w-7xl mx-auto px-6 md:px-10 grid lg:grid-cols-2 gap-16 items-center">
+
+    <!-- Imagem -->
+    <div class="reveal order-2 lg:order-1">
+      <div class="overflow-hidden rounded-xl">
+        <img
+          src="img/comp.png"
+          alt="Sistema AquaGest"
+          class="w-full object-contain"
+        >
+      </div>
+    </div>
+
+    <!-- Conteúdo -->
+    <div class="order-1 lg:order-2 reveal">
+
+      <p class="font-mono text-xs tracking-[0.2em] uppercase text-teal-light mb-4">
+        Como funciona
+      </p>
+
+      <h2 class="font-display font-semibold text-3xl sm:text-4xl leading-tight mb-6">
+        Instale, configure e comece a gerir a sua central sem depender da internet.
+      </h2>
+
+      <p class="text-paper/75 leading-relaxed mb-6">
+        O AquaGest foi desenvolvido para funcionar de forma simples e segura no
+        computador da sua central, permitindo continuar o atendimento, registar
+        consumos e emitir faturas sem ligação à rede.
+      </p>
+
+      <ul class="space-y-4 text-paper/80 leading-relaxed">
+
+        <li class="flex gap-3">
+          <span class="text-clay font-mono">＋</span>
+          <span class="text-paper">Funcionamento offline:
+            todos os dados ficam disponíveis localmente para garantir continuidade da operação.
+          </span>
+        </li>
+
+        <li class="flex gap-3">
+          <span class="text-clay font-mono">＋</span>
+          <span class="text-paper">Instalação simples:
+            preparado para Windows, sem configurações complexas ou dependências adicionais.
+          </span>
+        </li>
+
+        <li class="flex gap-3">
+          <span class="text-clay font-mono">＋</span>
+          <span class="text-paper">Gestão intuitiva:
+            uma interface criada para facilitar o trabalho diário dos operadores.
+          </span>
+        </li>
+
+        <li class="flex gap-3">
+          <span class="text-clay font-mono ">＋</span>
+          <span class="text-paper">Relatórios organizados:
+            consulte e exporte informações importantes da sua operação sempre que precisar.
+          </span>
+        </li>
+
+      </ul>
+
+    </div>
+
+  </div>
+</section>
+
+<!-- SEGURANÇA -->
+<section id="seguranca" class="bg-paper py-24 md:py-28">
+  <div class="max-w-7xl mx-auto px-6 md:px-10 grid md:grid-cols-2 gap-14 items-start">
+<div class="reveal">
+    <p class="font-mono text-xs tracking-[0.2em] uppercase text-clay mb-4">
+        Segurança & Licenciamento
+    </p>
+
+    <h2 class="font-display font-semibold text-3xl sm:text-4xl leading-tight mb-6">
+        Mais controlo, mais segurança e total confiança na gestão da sua central.
+    </h2>
+
+    <p class="text-ink2/70 leading-relaxed max-w-md">
+        O AquaGest mantém um histórico completo das operações realizadas no sistema,
+        permitindo acompanhar alterações, pagamentos e movimentos efetuados pelos operadores.
+        A licença é vinculada ao computador autorizado, garantindo que a aplicação seja utilizada
+        apenas pela sua central.
+    </p>
+</div>
+    <div class="reveal grid sm:grid-cols-2 gap-4">
+<div class="border border-ink2/15 rounded-sm p-6">
+    <p class="font-mono text-xs text-clay mb-2">
+        Licenciamento
+    </p>
+
+<p class="text-sm text-ink2/75 leading-relaxed">
+    Licença segura vinculada ao computador autorizado, com versão de demonstração para conhecer o sistema.
+</p>
+</div>
+<div class="border border-ink2/15 rounded-sm p-6">
+    <p class="font-mono text-xs text-clay mb-2">
+        Auditoria
+    </p>
+
+    <p class="text-sm text-ink2/75 leading-relaxed">
+        Registo completo das operações realizadas por cada operador, sempre disponível para consulta.
+    </p>
+</div>
+<div class="border border-ink2/15 rounded-sm p-6">
+    <p class="font-mono text-xs text-clay mb-2">
+        Cópia de segurança
+    </p>
+
+    <p class="text-sm text-ink2/75 leading-relaxed">
+        Faça backups seguros dos seus dados e mantenha uma cópia protegida fora do computador.
+    </p>
+</div>
+<div class="border border-ink2/15 rounded-sm p-6">
+    <p class="font-mono text-xs text-clay mb-2">
+        Impressão
+    </p>
+
+    <p class="text-sm text-ink2/75 leading-relaxed">
+        Emita recibos térmicos profissionais em impressoras de 58mm ou 80mm e gere faturas digitais em PDF.
+    </p>
+</div>
+    </div>
+  </div>
+</section>
+
+<!-- PLANOS -->
+<section id="planos" class="bg-paper-dark/40 py-24 md:py-28">
+  <div class="max-w-7xl mx-auto px-6 md:px-10">
+<div class="max-w-2xl mb-14 reveal">
+    <p class="font-mono text-xs tracking-[0.2em] uppercase text-clay mb-4">
+        Planos & Licenciamento
+    </p>
+
+    <h2 class="font-display font-semibold text-3xl sm:text-4xl leading-tight">
+        Conheça o AquaGest antes de ativar a licença completa da sua central.
+    </h2>
+</div>
+    <div class="grid md:grid-cols-2 gap-6 max-w-4xl">
+      <div class="reveal bg-paper border border-ink2/15 rounded-sm p-8">
+        <h3 class="font-display font-semibold text-xl mb-2">Demo</h3>
+        <p class="text-sm text-ink2/70 mb-6">Para conhecer o AquaGest antes de decidir.</p>
+        <ul class="space-y-3 text-sm text-ink2/80 mb-8">
+          <li>— Todos os módulos principais</li>
+          <li>— Limite no número de registos</li>
+          <li>— Sem cópia de segurança na nuvem</li>
+        </ul>
+        <a href="#download" class="inline-flex w-full justify-center border border-ink2/25 hover:border-ink2/50 transition-colors font-semibold px-5 py-3 rounded-sm text-sm">Pedir a demo</a>
+      </div>
+      <div class="reveal bg-ink text-paper rounded-sm p-8">
+        <h3 class="font-display font-semibold text-xl mb-2">Completa</h3>
+        <p class="text-sm text-paper/70 mb-6">Licença vitalícia do Aquagest.</p>
+        <ul class="space-y-3 text-sm text-paper/85 mb-8">
+          <li>— Registos ilimitados de clientes e consumos</li>
+          <li>— Backup seguro dos dados da central</li>
+          <li>— Suporte direto para a instalação</li>
+        </ul>
+<a href="https://wa.me/258876290983?text=Olá,%20gostaria%20de%20adquirir%20uma%20licença%20do%20AquaGest."
+   target="_blank"
+   class="inline-flex w-full justify-center bg-clay hover:bg-clay-dark transition-colors font-semibold px-5 py-3 rounded-sm text-sm">
+    Pedir uma licença
+</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+
+<!-- DOWNLOAD -->
+<section id="download" class="bg-ink text-paper py-24 md:py-32">
+  <div class="max-w-3xl mx-auto px-6 md:px-10 text-center reveal">
+    <p class="font-mono text-xs tracking-[0.2em] uppercase text-teal-light mb-5">Ativação</p>
+    <h2 class="font-display font-semibold text-3xl sm:text-4xl leading-tight mb-5">Coloca o AquaGest a trabalhar na tua central</h2>
+<p class="text-paper/75 leading-relaxed mb-10 max-w-lg mx-auto">
+  Instalamos e configuramos o AquaGest na sua central. Solicite a sua versão de avaliação pelo WhatsApp.
+</p>
+    <a href="https://wa.me/258876290983?text=Olá,%20gostaria%20de%20receber%20o%20instalador%20do%20AquaGest%20(versão%20de%20avaliação)."
+       target="_blank"
+       class="inline-flex items-center gap-3 bg-clay hover:bg-clay-dark transition-colors font-semibold px-8 py-4 rounded-sm text-base">
+      <i class="fa-brands fa-whatsapp text-lg"></i>
+      Pedir instalador no WhatsApp
+    </a>
+    <p class="text-paper/40 text-xs font-mono mt-5">Windows 10/11 · 64-bit · instalação e ativação</p>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer id="contacto" class="bg-ink-900 text-paper/70 py-14">
+  <div class="max-w-7xl mx-auto px-6 md:px-10 flex flex-col md:flex-row justify-between gap-8">
+<div>
+    <div class="flex items-center gap-3 mb-3">
+        <img 
+            src="img/AquaUltimo.png"
+            alt="Logo AquaGest"
+            class="h-7 w-auto"
+        >
+
+        <p class="font-display font-semibold text-paper text-lg">
+            AquaGest
+        </p>
+    </div>
+
+    <p class="text-sm max-w-xs">
+        Feito em Matola, Moçambique, para centrais de distribuição de água
+        que precisam de continuar a trabalhar sem internet.
+    </p>
+</div>
+<div class="text-sm">
+    <p class="text-paper mb-3 font-medium">Contacto</p>
+
+<div class="mt-3 space-y-2 text-paper/70">
+
+    <!-- Email -->
+    <a href="mailto:estevaocuave822@gmail.com"
+       class="flex items-center gap-2 hover:text-paper transition-colors">
+        <i class="fa-solid fa-envelope text-white text-sm"></i>
+        <span>estevaocuave822@gmail.com</span>
+    </a>
+
+    <!-- WhatsApp -->
+    <a href="https://wa.me/258876290983"
+       target="_blank"
+       class="flex items-center gap-2 hover:text-paper transition-colors">
+        <i class="fa-brands fa-whatsapp text-[#25D366] text-lg"></i>
+        <span>+258 87 629 0983</span>
+    </a>
+
+</div>
+
+
+</div>
+  </div>
+<div class="max-w-7xl mx-auto px-6 md:px-10 mt-10 pt-6 border-t border-paper/10 text-xs text-paper/40 flex flex-col sm:flex-row items-center justify-between gap-4">
+
+    <p>
+        © <span id="ano"></span> AquaGest. Todos os direitos reservados.
+    </p>
+
+    <div class="flex items-center gap-3">
+
+        <!-- WhatsApp -->
+        <a href="https://wa.me/258876290983"
+           target="_blank"
+           class="w-8 h-8 rounded-full hover:bg-[#25D366] border border-paper/30 flex items-center justify-center transition"
+           aria-label="WhatsApp">
+
+            <i class="fa-brands fa-whatsapp text-white text-lg"></i>
+        </a>
+
+        <!-- Email -->
+        <a href="mailto:estevaocuave822@gmail.com"
+           class="w-8 h-8 rounded-full hover:bg-clay border border-paper/30 flex items-center justify-center transition"
+           aria-label="Email">
+
+            <i class="fa-solid fa-envelope text-white text-sm"></i>
+        </a>
+
+    </div>
+
+</div>
+</footer>
+
+<script>
+  document.getElementById('ano').textContent = new Date().getFullYear();
+
+  const menuBtn = document.getElementById('menu-btn');
+  const mobileMenu = document.getElementById('mobile-menu');
+  menuBtn.addEventListener('click', () => {
+    const isOpen = mobileMenu.style.maxHeight && mobileMenu.style.maxHeight !== '0px';
+    mobileMenu.style.maxHeight = isOpen ? '0px' : mobileMenu.scrollHeight + 'px';
+    menuBtn.setAttribute('aria-expanded', String(!isOpen));
+  });
+  mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
+    mobileMenu.style.maxHeight = '0px';
+    menuBtn.setAttribute('aria-expanded', 'false');
+  }));
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('in-view');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
